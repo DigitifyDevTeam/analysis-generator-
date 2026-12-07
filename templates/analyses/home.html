@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Choisir le type — Analyse Produit{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <h1>Générateur de bulletins d'analyses</h1>
+  <p>Choisissez le type de bulletin, renseignez les variables, le PDF et le QR code sont générés automatiquement.</p>
+</section>
+
+<section class="type-grid">
+  <a class="type-card" href="{% url 'analyses:generate' 'hpc' %}">
+    <h2>HPC</h2>
+    <p>Template Dry Sift CBD &amp; HPC (sans THC)</p>
+  </a>
+  <a class="type-card" href="{% url 'analyses:generate' 'thcx' %}">
+    <h2>THC-X</h2>
+    <p>Template résines THC-X (Red Tiger)</p>
+  </a>
+  <a class="type-card" href="{% url 'analyses:generate' 'sans_thc' %}">
+    <h2>Sans THC</h2>
+    <p>Template fleurs CBD sans THC (Amnesia)</p>
+  </a>
+</section>
+
+{% if recent %}
+<section class="recent">
+  <h2>Derniers bulletins</h2>
+  <ul>
+    {% for item in recent %}
+      <li>
+        <a href="{% url 'analyses:detail' item.public_id %}">
+          {{ item.get_analysis_type_display }} — {{ item.product_name }} ({{ item.lot_number }})
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

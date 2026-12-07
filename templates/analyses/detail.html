@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load analysis_extras %}
+
+{% block title %}{{ analysis.product_name }} — Analyse Produit{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <h1>{{ analysis.product_name }}</h1>
+  <p>{{ analysis.get_analysis_type_display }} · Lot {{ analysis.lot_number }} · {{ analysis.analysis_date|date:"d/m/Y" }}</p>
+</section>
+
+<section class="detail-grid">
+  <div class="panel">
+    <h2>Fichier PDF</h2>
+    {% if analysis.pdf_file %}
+      <p><a class="btn primary" href="{{ analysis.pdf_file.url }}" target="_blank" rel="noopener">Ouvrir</a>
+        <a class="btn secondary" href="{{ analysis.pdf_file.url }}" download="{{ analysis.public_filename }}">Télécharger ({{ analysis.public_filename }})</a></p>
+      <p class="hint">À mettre en ligne sous ce nom — le QR pointe vers :</p>
+      <p class="mono">{{ analysis.qr_url }}</p>
+    {% else %}
+      <p>PDF non disponible.</p>
+    {% endif %}
+  </div>
+  <div class="panel">
+    <h2>QR code (URL publique)</h2>
+    {% if analysis.qr_url %}
+      <img
+        class="qr-preview"
+        alt="QR code"
+        width="180"
+        height="180"
+        src="{% url 'analyses:qr_image' analysis.public_id %}"
+      >
+      <p class="hint">Le même QR est intégré dans le PDF généré.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Valeurs</h2>
+  <dl class="kv">
+    <div><dt>Identification</dt><dd>{{ analysis.product_identification }}</dd></div>
+    <div><dt>Type d'échantillon</dt><dd>{{ analysis.sample_type }}</dd></div>
+    <div><dt>Méthode</dt><dd>{{ analysis.analytical_method }}</dd></div>
+    <div><dt>CBD</dt><dd>{{ analysis.cbd|nd }}</dd></div>
+    <div><dt>THC</dt><dd>{{ analysis.thc|nd }}</dd></div>
+    <div><dt>Δ9-THC</dt><dd>{{ analysis.delta9_thc|nd }}</dd></div>
+    <div><dt>Δ8-THC</dt><dd>{{ analysis.delta8_thc|nd }}</dd></div>
+    <div><dt>CBC</dt><dd>{{ analysis.cbc|nd }}</dd></div>
+    <div><dt>CBG</dt><dd>{{ analysis.cbg|nd }}</dd></div>
+    <div><dt>CBDv</dt><dd>{{ analysis.cbdv|nd }}</dd></div>
+    <div><dt>THCv</dt><dd>{{ analysis.thcv|nd }}</dd></div>
+    <div><dt>CBN</dt><dd>{{ analysis.cbn|nd }}</dd></div>
+    <div><dt>CBL</dt><dd>{{ analysis.cbl|nd }}</dd></div>
+    <div><dt>HPC</dt><dd>{{ analysis.hpc|nd }}</dd></div>
+    <div><dt>THC-X</dt><dd>{{ analysis.thcx|nd }}</dd></div>
+  </dl>
+</section>
+
+<div class="actions">
+  <a class="btn secondary" href="{% url 'analyses:home' %}">Accueil</a>
+  <a class="btn primary" href="{% url 'analyses:generate' analysis.analysis_type %}">Nouveau {{ analysis.get_analysis_type_display }}</a>
+</div>
+{% endblock %}

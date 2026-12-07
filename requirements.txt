@@ -1,0 +1,5 @@
+Django>=5.0,<7
+pymupdf>=1.24
+qrcode[pil]>=8.0
+Pillow>=10.0
+python-dotenv>=1.0

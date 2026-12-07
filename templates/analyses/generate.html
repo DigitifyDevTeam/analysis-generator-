@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Générer {{ type_label }} — Analyse Produit{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <h1>Nouveau bulletin — {{ type_label }}</h1>
+  <p>Remplissez les champs. Pour chaque cannabinoïde, saisissez une valeur ou choisissez <code>n.d</code> (non détectable) dans la liste.</p>
+</section>
+
+<form method="post" class="analysis-form">
+  {% csrf_token %}
+  {% if form.errors %}
+    <ul class="messages"><li class="error">Le bulletin n'a pas été généré : corrigez les champs en rouge ci-dessous.</li></ul>
+  {% endif %}
+  {{ form.non_field_errors }}
+  <div class="form-panel">
+  {% for section in form.layout %}
+    <h2 class="form-section">{{ section.title }}</h2>
+    <div class="form-cols">
+      {% for column in section.columns %}
+        <div class="form-col">
+          {% for field in column %}
+            <div class="field">
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}
+                <div class="error">{{ field.errors|striptags }}</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+  </div>
+  <div class="actions">
+    <a class="btn secondary" href="{% url 'analyses:home' %}">Retour</a>
+    <button class="btn primary" type="submit">Générer le PDF</button>
+  </div>
+</form>
+
+<script>
+  // The native date picker cannot grey out days, so weekends are refused when
+  // picked AND again at submit time (the server refuses them as well).
+  (function () {
+    var form = document.querySelector("form.analysis-form");
+    var input = document.getElementById("id_analysis_date");
+    if (!form || !input) return;
+    var MSG = "La date d'analyse ne peut pas être un samedi ou un dimanche.";
+
+    function isWeekend(value) {
+      if (!value) return false;
+      var p = value.split("-"); // yyyy-mm-dd, read as a local date
+      var day = new Date(+p[0], +p[1] - 1, +p[2]).getDay(); // 0 = dimanche, 6 = samedi
+      return day === 0 || day === 6;
+    }
+    function check(show) {
+      var bad = isWeekend(input.value);
+      input.setCustomValidity(bad ? MSG : "");
+      if (bad && show) input.reportValidity();
+      return !bad;
+    }
+
+    input.addEventListener("input", function () { check(true); });
+    input.addEventListener("change", function () { check(true); });
+    form.addEventListener("submit", function (event) {
+      if (!check(true)) {
+        event.preventDefault();
+        input.focus();
+      }
+    });
+    check(false);
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,19 @@
+services:
+  web:
+    build: .
+    image: analyse-produit:latest
+    container_name: analyse-produit
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:8000"  # host port: APP_PORT=8001 docker compose up
+    # Optional overrides (copy .env.docker.example to .env.docker)
+    env_file:
+      - path: .env.docker
+        required: false
+    volumes:
+      - data:/app/data     # SQLite database + generated secret key
+      - media:/app/media   # generated PDF bulletins
+
+volumes:
+  data:
+  media:

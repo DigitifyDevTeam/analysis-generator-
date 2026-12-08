@@ -21,6 +21,7 @@ from .pdf_coordinates import (
     BLACK,
     COORDINATES,
     MARK_SIZE,
+    META,
     ND_SIZE,
     QR_CENTER,
     QR_SIZE,
@@ -78,12 +79,26 @@ def _stamp_field(page, fonts: _Fonts, field: TextField, text: str) -> None:
     _text(page, fonts, field.x, field.y, text, field.fontsize, field.font)
 
 
-def _wrap(fonts: _Fonts, text: str, size: float, max_width: float) -> list[str]:
+_NAME_FIELD = META["product_name"]  # the bar repeats the name in this exact style
+SAMPLE_NAME_MAX_LINES = 2
+_measure_fonts: dict[str, pymupdf.Font] = {}
+
+
+def _name_width(text: str) -> float:
+    kind = _NAME_FIELD.font
+    if kind not in _measure_fonts:
+        _measure_fonts[kind] = pymupdf.Font(fontfile=str(font_path(kind)))
+    return _measure_fonts[kind].text_length(text, fontsize=_NAME_FIELD.fontsize)
+
+
+def sample_name_lines(name: str) -> list[str]:
+    """The product name wrapped for the teal bar, in the same font and size as
+    the 'NOM DU PRODUIT' line (never shrunk)."""
     lines: list[str] = []
     current = ""
-    for word in text.split():
+    for word in name.split():
         candidate = f"{current} {word}".strip()
-        if current and fonts.width(candidate, "medium", size) > max_width:
+        if current and _name_width(candidate) > SAMPLE_BAR.name_max_width:
             lines.append(current)
             current = word
         else:
@@ -93,17 +108,21 @@ def _wrap(fonts: _Fonts, text: str, size: float, max_width: float) -> list[str]:
     return lines
 
 
+def sample_name_fits(name: str) -> bool:
+    lines = sample_name_lines(name)
+    return len(lines) <= SAMPLE_NAME_MAX_LINES and all(
+        _name_width(line) <= SAMPLE_BAR.name_max_width for line in lines
+    )
+
+
 def _stamp_sample_name(page, fonts: _Fonts, name: str) -> None:
-    """Centred in the teal bar, wrapped on two lines like the reference."""
+    """Centred in the teal bar, wrapped on two lines like the reference, with
+    the same font and size as the 'NOM DU PRODUIT' value."""
     bar = SAMPLE_BAR
-    size = 8.0
-    lines = _wrap(fonts, name, size, bar.name_max_width)
-    while len(lines) > 2 and size > 5.5:
-        size -= 0.5
-        lines = _wrap(fonts, name, size, bar.name_max_width)
-    for i, line in enumerate(lines[:2]):
-        x = bar.name_center_x - fonts.width(line, "medium", size) / 2
-        _text(page, fonts, x, bar.name_y + i * bar.name_line_height, line, size, "medium")
+    field = _NAME_FIELD
+    for i, line in enumerate(sample_name_lines(name)[:SAMPLE_NAME_MAX_LINES]):
+        x = bar.name_center_x - _name_width(line) / 2
+        _text(page, fonts, x, bar.name_y + i * bar.name_line_height, line, field.fontsize, field.font)
 
 
 def _stamp_result(page, fonts: _Fonts, row: ResultRow, value: Decimal | None) -> None:

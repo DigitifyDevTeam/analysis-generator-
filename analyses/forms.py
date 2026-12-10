@@ -6,7 +6,6 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from .models import Analysis, AnalysisType
-from .pdf_service import sample_name_fits
 
 # Lot number: exactly 6 digits, a dot, 2 digits (e.g. 271523.11).
 LOT_NUMBER_RE = re.compile(r"[0-9]{6}\.[0-9]{2}")
@@ -213,13 +212,7 @@ class AnalysisForm(forms.ModelForm):
             field.widget.attrs["class"] = f"{css} form-control".strip()
 
     def clean_product_name(self):
-        name = " ".join(self.cleaned_data["product_name"].split())
-        if not sample_name_fits(name):
-            raise forms.ValidationError(
-                "Nom trop long : il doit tenir sur 2 lignes dans la barre « sample name » "
-                "du bulletin (environ 40 caractères)."
-            )
-        return name
+        return " ".join(self.cleaned_data["product_name"].split())
 
     def clean_lot_number(self):
         lot = self.cleaned_data["lot_number"].strip()

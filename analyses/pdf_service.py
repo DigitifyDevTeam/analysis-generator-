@@ -80,25 +80,26 @@ def _stamp_field(page, fonts: _Fonts, field: TextField, text: str) -> None:
 
 
 _NAME_FIELD = META["product_name"]  # the bar repeats the name in this exact style
-SAMPLE_NAME_MAX_LINES = 2
+NAME_HEADER_MAX_WIDTH = 230.0  # header value must stop before the right column (x=365)
+BAR_MAX_LINES = 3  # the teal bar holds 3 lines at most
+BAR_MID_Y = 315.8  # vertical middle of the two reference baselines (311 / 320.6)
+MIN_NAME_SIZE = 4.0
 _measure_fonts: dict[str, pymupdf.Font] = {}
 
 
-def _name_width(text: str) -> float:
+def _name_width(text: str, size: float) -> float:
     kind = _NAME_FIELD.font
     if kind not in _measure_fonts:
         _measure_fonts[kind] = pymupdf.Font(fontfile=str(font_path(kind)))
-    return _measure_fonts[kind].text_length(text, fontsize=_NAME_FIELD.fontsize)
+    return _measure_fonts[kind].text_length(text, fontsize=size)
 
 
-def sample_name_lines(name: str) -> list[str]:
-    """The product name wrapped for the teal bar, in the same font and size as
-    the 'NOM DU PRODUIT' line (never shrunk)."""
+def _wrap_name(name: str, size: float) -> list[str]:
     lines: list[str] = []
     current = ""
     for word in name.split():
         candidate = f"{current} {word}".strip()
-        if current and _name_width(candidate) > SAMPLE_BAR.name_max_width:
+        if current and _name_width(candidate, size) > SAMPLE_BAR.name_max_width:
             lines.append(current)
             current = word
         else:
@@ -108,21 +109,40 @@ def sample_name_lines(name: str) -> list[str]:
     return lines
 
 
-def sample_name_fits(name: str) -> bool:
-    lines = sample_name_lines(name)
-    return len(lines) <= SAMPLE_NAME_MAX_LINES and all(
-        _name_width(line) <= SAMPLE_BAR.name_max_width for line in lines
-    )
+def name_layout(name: str) -> tuple[float, list[str]]:
+    """One font size for the product name, used both on the 'NOM DU PRODUIT'
+    line and in the teal bar, so the two always look identical. It is the
+    reference 8 pt unless the name is too long to fit either place, in which
+    case both shrink together. Returns (size, bar lines)."""
+    size = _NAME_FIELD.fontsize
+    while True:
+        lines = _wrap_name(name, size)
+        fits = (
+            _name_width(name, size) <= NAME_HEADER_MAX_WIDTH
+            and len(lines) <= BAR_MAX_LINES
+            and all(_name_width(line, size) <= SAMPLE_BAR.name_max_width for line in lines)
+        )
+        if fits or size <= MIN_NAME_SIZE:
+            return size, lines
+        size -= 0.25
 
 
-def _stamp_sample_name(page, fonts: _Fonts, name: str) -> None:
-    """Centred in the teal bar, wrapped on two lines like the reference, with
-    the same font and size as the 'NOM DU PRODUIT' value."""
-    bar = SAMPLE_BAR
+def _stamp_product_name(page, fonts: _Fonts, name: str) -> None:
+    size, lines = name_layout(name)
     field = _NAME_FIELD
-    for i, line in enumerate(sample_name_lines(name)[:SAMPLE_NAME_MAX_LINES]):
-        x = bar.name_center_x - _name_width(line) / 2
-        _text(page, fonts, x, bar.name_y + i * bar.name_line_height, line, field.fontsize, field.font)
+    _text(page, fonts, field.x, field.y, name, size, field.font)
+
+    bar = SAMPLE_BAR
+    if len(lines) <= 2:
+        # Same baselines as the reference bulletins.
+        step = bar.name_line_height
+        first_y = bar.name_y
+    else:
+        step = size * 1.08
+        first_y = BAR_MID_Y - step * (len(lines) - 1) / 2
+    for i, line in enumerate(lines):
+        x = bar.name_center_x - _name_width(line, size) / 2
+        _text(page, fonts, x, first_y + i * step, line, size, field.font)
 
 
 def _stamp_result(page, fonts: _Fonts, row: ResultRow, value: Decimal | None) -> None:
@@ -160,13 +180,12 @@ def generate_analysis_pdf(analysis: Analysis) -> Analysis:
         meta = coords["meta"]
 
         _stamp_field(page, fonts, meta["product_identification"], analysis.product_identification)
-        _stamp_field(page, fonts, meta["product_name"], analysis.product_name)
         _stamp_field(page, fonts, meta["lot_number"], analysis.lot_number)
         _stamp_field(page, fonts, meta["sample_type"], analysis.sample_type)
         _stamp_field(page, fonts, meta["analysis_date"], analysis.analysis_date.strftime("%d/%m/%Y"))
         _stamp_field(page, fonts, meta["analytical_method"], analysis.analytical_method)
 
-        _stamp_sample_name(page, fonts, analysis.product_name)
+        _stamp_product_name(page, fonts, analysis.product_name)
         _stamp_field(page, fonts, SAMPLE_BAR.lot, analysis.lot_number)
 
         if coords["hpc_label"] is not None:

@@ -7,8 +7,6 @@ from django.utils.safestring import mark_safe
 
 from .models import Analysis, AnalysisType
 
-# Lot number: exactly 6 digits, a dot, 2 digits (e.g. 271523.11).
-LOT_NUMBER_RE = re.compile(r"[0-9]{6}\.[0-9]{2}")
 
 COMMON_FIELDS = [
     "product_name",
@@ -161,21 +159,12 @@ class AnalysisForm(forms.ModelForm):
         widgets = {
             "analysis_date": forms.DateInput(attrs={"type": "date"}),
             "product_name": forms.TextInput(attrs={"placeholder": "Nom du produit"}),
-            "lot_number": forms.TextInput(
-                attrs={
-                    "placeholder": "ex: 271523.11",
-                    "pattern": r"\d{6}\.\d{2}",
-                    "maxlength": "9",
-                    "inputmode": "numeric",
-                    "title": "6 chiffres, un point, 2 chiffres (ex: 271523.11)",
-                }
-            ),
+            "lot_number": forms.TextInput(attrs={"placeholder": "ex: 271523.11"}),
         }
 
     def __init__(self, *args, analysis_type=None, **kwargs):
         self.analysis_type = analysis_type
         super().__init__(*args, **kwargs)
-        self.fields["lot_number"].widget.attrs["maxlength"] = "9"  # 6 digits + "." + 2
 
         # Results: every cannabinoid takes a number or "n.d".
         extras = TYPE_EXTRA_FIELDS.get(analysis_type, [])
@@ -215,12 +204,7 @@ class AnalysisForm(forms.ModelForm):
         return " ".join(self.cleaned_data["product_name"].split())
 
     def clean_lot_number(self):
-        lot = self.cleaned_data["lot_number"].strip()
-        if not LOT_NUMBER_RE.fullmatch(lot):
-            raise forms.ValidationError(
-                "Format attendu : 6 chiffres, un point, 2 chiffres (ex: 271523.11)."
-            )
-        return lot
+        return self.cleaned_data["lot_number"].strip()
 
     def clean_analysis_date(self):
         date = self.cleaned_data["analysis_date"]
